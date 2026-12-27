@@ -126,7 +126,7 @@ def print_legs(legs):
             separator = '✈'
             trip_id = flight_link(trip_id)
         elif mode == 'train':
-            separator = '🚅'
+            separator = '<span class="train">🚅</span>'
             trip_id = train_link(trip_id, leg['arrival'])
         elif mode == 'bus':
             separator = '🚌'
