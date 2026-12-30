@@ -18,13 +18,19 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """
 
 import argparse
-from datetime import datetime
+import calendar
+from datetime import datetime, timedelta
 import json
 import os.path
 import sys
 
 
 VERSION = '2.0'
+
+# Each trip gets its own hue so calendar days can be coloured by trip.
+TRIP_COLOR = 'hsl(%d, 65%%, 85%%)'
+
+WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
 
 HTML_HEADER = '''<!DOCTYPE html>
 <html>
@@ -169,6 +175,89 @@ def print_trips(trips):
     print("</ul>")
 
 
+def trip_color(index, count):
+    return TRIP_COLOR % (index * 360 // count)
+
+
+def trip_dates(trip):
+    dates = set()
+    for leg in trip.get('legs', []):
+        departure = datetime.strptime(leg['departure'], '%Y-%m-%dT%H:%M').date()
+        arrival = datetime.strptime(leg['arrival'], '%Y-%m-%dT%H:%M').date()
+        day = departure
+        while day <= arrival:
+            dates.add(day)
+            day += timedelta(days=1)
+    return dates
+
+
+def day_style(colors):
+    if len(colors) == 1:
+        return 'background-color: ' + colors[0]
+
+    stops = []
+    for index, color in enumerate(colors):
+        start = index * 100 // len(colors)
+        end = (index + 1) * 100 // len(colors)
+        stops.append('%s %d%% %d%%' % (color, start, end))
+    return 'background: linear-gradient(90deg, ' + ', '.join(stops) + ')'
+
+
+def print_calendar_month(year, month, colors_by_date):
+    print('<table class="calendar">')
+    print('  <caption>%s %d</caption>' % (calendar.month_name[month], year))
+    header = ''.join('<th>%s</th>' % weekday for weekday in WEEKDAYS)
+    print('  <tr>' + header + '</tr>')
+
+    weeks = calendar.Calendar(firstweekday=6).monthdayscalendar(year, month)
+    for week in weeks:
+        cells = []
+        for day_number in week:
+            if day_number == 0:
+                cells.append('<td class="empty"></td>')
+                continue
+            day = datetime(year, month, day_number).date()
+            colors = colors_by_date.get(day)
+            if colors:
+                cells.append('<td class="trip" style="%s">%d</td>' %
+                             (day_style(colors), day_number))
+            else:
+                cells.append('<td>%d</td>' % day_number)
+        print('  <tr>' + ''.join(cells) + '</tr>')
+    print('</table>')
+
+
+def print_calendar(trips):
+    trips_with_dates = []
+    for trip in trips:
+        dates = trip_dates(trip)
+        if dates:
+            trips_with_dates.append((trip, dates))
+
+    if not trips_with_dates:
+        return
+
+    colors_by_date = {}
+    for index, (_trip, dates) in enumerate(trips_with_dates):
+        color = trip_color(index, len(trips_with_dates))
+        for day in dates:
+            colors_by_date.setdefault(day, []).append(color)
+
+    print('<h2>Calendar</h2>')
+    print('<ul class="calendar-legend">')
+    for index, (trip, _dates) in enumerate(trips_with_dates):
+        name = trip['name']
+        if 'url' in trip:
+            name = '<a href="%s">%s</a>' % (trip['url'], name)
+        print('  <li><span class="swatch" style="background-color: %s"></span> %s</li>' %
+              (trip_color(index, len(trips_with_dates)), name))
+    print('</ul>')
+
+    months = sorted({(day.year, day.month) for day in colors_by_date})
+    for year, month in months:
+        print_calendar_month(year, month, colors_by_date)
+
+
 def generate_itinerary(tripdetails):
     trips = {}
     with open(tripdetails, 'r', encoding='utf-8') as fh:
@@ -177,6 +266,7 @@ def generate_itinerary(tripdetails):
     owner = trips['owner']
     print(HTML_HEADER % (owner, owner))
     print_trips(trips['trips'])
+    print_calendar(trips['trips'])
     print(HTML_FOOTER)
     return True
 
