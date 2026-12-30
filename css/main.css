@@ -6,3 +6,44 @@ img {
   display: inline-block;
   transform: scaleX(-1);
 }
+
+.calendar {
+  border-collapse: collapse;
+  margin-bottom: 1em;
+}
+
+.calendar caption {
+  font-weight: bold;
+  margin-bottom: 0.25em;
+  text-align: left;
+}
+
+.calendar th,
+.calendar td {
+  border: 1px solid #999;
+  padding: 0.2em 0.5em;
+  text-align: right;
+  width: 2.5em;
+}
+
+.calendar td.empty {
+  border: none;
+}
+
+.calendar-legend {
+  list-style: none;
+  margin: 0 0 1em;
+  padding: 0;
+}
+
+.calendar-legend li {
+  display: inline-block;
+  margin-right: 1em;
+}
+
+.calendar-legend .swatch {
+  border: 1px solid #999;
+  display: inline-block;
+  height: 0.8em;
+  width: 0.8em;
+}
