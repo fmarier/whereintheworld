@@ -4,6 +4,7 @@ clean:
 	@rm -f index.html
 
 test:
+	@python3 -B -m unittest test_location
 	@echo -n "airports.json: "
 	@json_verify < airports.json
 	@if [ -e db.json ] ; then echo -n "db.json: " ; json_verify < db.json ; else true ; fi

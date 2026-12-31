@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import argparse
 from datetime import datetime
+import html
 import json
 import os.path
 import sys
@@ -169,6 +170,60 @@ def print_trips(trips):
     print("</ul>")
 
 
+def local_timestamp(airport, value):
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    try:
+        zone = ZoneInfo(AIRPORTS[airport]['timezone'])
+    except (KeyError, ZoneInfoNotFoundError):
+        return None
+    local = datetime.strptime(value, '%Y-%m-%dT%H:%M').replace(tzinfo=zone)
+    # An offset change between folds means the wall time is ambiguous or missing.
+    if local.utcoffset() != local.replace(fold=1).utcoffset():
+        return None
+    return int(local.timestamp())
+
+
+def location_periods(trip):
+    previous = None
+    for leg in trip.get('legs', []):
+        origin, destination = leg['origin'], leg['destination']
+        start = local_timestamp(origin, leg['departure'])
+        end = local_timestamp(destination, leg['arrival'])
+        if start is None or end is None or end <= start:
+            previous = None
+            continue
+
+        if previous and previous[0] == origin and previous[1] < start:
+            yield previous[1], start, 'In ' + AIRPORTS[origin]['city']
+        yield start, end, 'En route from %s to %s' % (
+            AIRPORTS[origin]['city'], AIRPORTS[destination]['city'])
+        previous = destination, end
+
+
+def print_location(trips):
+    periods = [period for trip in trips for period in location_periods(trip)]
+    if not periods:
+        return
+
+    for start, end, description in periods:
+        print('<p class="location" data-start="%d" data-end="%d" hidden>%s (scheduled)</p>'
+              % (start, end, html.escape(description)))
+
+    # The itinerary is a static page. Check the time when the page is viewed.
+    print('''<script>
+(function updateLocation() {
+  const locations = Array.from(document.querySelectorAll('p.location'));
+  const now = Date.now();
+  const current = locations.filter(p => p.dataset.start * 1000 <= now && now < p.dataset.end * 1000);
+  for (const p of locations) {
+    p.hidden = current.length !== 1 || p !== current[0];
+  }
+  setTimeout(updateLocation, 60000 - now % 60000);
+})();
+</script>''')
+
+
 def generate_itinerary(tripdetails):
     trips = {}
     with open(tripdetails, 'r', encoding='utf-8') as fh:
@@ -176,6 +231,8 @@ def generate_itinerary(tripdetails):
 
     owner = trips['owner']
     print(HTML_HEADER % (owner, owner))
+    if trips.get('show_location') is True:
+        print_location(trips['trips'])
     print_trips(trips['trips'])
     print(HTML_FOOTER)
     return True

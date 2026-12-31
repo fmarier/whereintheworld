@@ -12,6 +12,20 @@ Simple application to share your travel plans with friends, family and colleague
 1. generate the HTML page: `make index.html`
 2. copy the HTML page to the server: `make upload`
 
+### Scheduled location
+
+To show the traveller's scheduled location, add `"show_location": true`
+alongside `"owner"` and `"trips"` in your JSON file. This requires Python
+3.9 or newer and an IANA time zone database (install `tzdata` if your
+system does not provide one).
+
+The browser uses JavaScript to check the schedule each minute. It shows
+the route during a journey and the city between connecting legs of the
+same trip. It never requests the device's location. Outside these periods,
+or if the schedule is ambiguous, no location is shown. Each departure
+and arrival uses the local time zone in `airports.json`. Legs with unknown
+time zones remain in the itinerary but do not provide a location.
+
 ## Copyright notice
 
 Copyright (C) 2013, 2014, 2017-2020, 2022  Francois Marier <francois@fmarier.org>
